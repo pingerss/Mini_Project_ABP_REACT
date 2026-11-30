@@ -9,6 +9,7 @@ import type {
   CreateUpdateLessonDto,
   CreateUpdateQuizQuestionDto,
   CreateLessonMaterialDto,
+  DashboardSummaryDto,
   GradeLessonSubmissionDto,
   LessonDto,
   LessonMaterialDto,
@@ -47,6 +48,23 @@ export function toEmbedVideoUrl(rawUrl: string): string {
     }
   } catch {
     // Nếu không phải URL tuyệt đối thì giữ nguyên
+  }
+  return trimmed;
+}
+
+/**
+ * Chuẩn hóa đường dẫn file/ảnh tĩnh: nếu đường dẫn tương đối (bắt đầu bằng '/')
+ * thì ghép với địa chỉ Backend https://localhost:44350.
+ */
+export function resolveFileUrl(rawUrl?: string | null): string {
+  if (!rawUrl) return '';
+  const trimmed = rawUrl.trim();
+  if (!trimmed) return '';
+  if (trimmed.startsWith('/')) {
+    return `https://localhost:44350${trimmed}`;
+  }
+  if (/^uploads\//i.test(trimmed)) {
+    return `https://localhost:44350/${trimmed}`;
   }
   return trimmed;
 }
@@ -256,6 +274,15 @@ export const lmsService = {
       '/api/app/lesson-attachment/grade-submission',
       input
     );
+    return response.data;
+  },
+
+  // === LUỒNG DASHBOARD THỐNG KÊ (GIẢNG VIÊN & ADMIN) ===
+  async getDashboardSummary(instructorId?: string | null): Promise<DashboardSummaryDto> {
+    const params = instructorId ? { instructorId } : undefined;
+    const response = await axiosClient.get<DashboardSummaryDto>('/api/app/dashboard/summary', {
+      params,
+    });
     return response.data;
   },
 };

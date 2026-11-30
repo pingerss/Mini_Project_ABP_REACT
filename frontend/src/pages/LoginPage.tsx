@@ -21,7 +21,7 @@ export const LoginPage: React.FC = () => {
       const isInstructorOrAdmin = roles.some(
         (r) => r.toLowerCase() === 'admin' || r.toLowerCase() === 'instructor'
       );
-      navigate(isInstructorOrAdmin ? '/admin' : '/');
+      navigate(isInstructorOrAdmin ? '/admin/dashboard' : '/');
     } catch (err: any) {
       const desc =
         err.response?.data?.error_description ||

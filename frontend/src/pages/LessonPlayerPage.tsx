@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { lmsService, toEmbedVideoUrl } from '../api/lmsService';
+import { lmsService, resolveFileUrl, toEmbedVideoUrl } from '../api/lmsService';
 import type {
   CourseLearningDto,
   LessonMaterialDto,
@@ -26,6 +26,7 @@ export const LessonPlayerPage: React.FC = () => {
   const [selectedAnswers, setSelectedAnswers] = useState<Record<string, string>>({});
   const [isSubmittingQuiz, setIsSubmittingQuiz] = useState<boolean>(false);
   const [quizResult, setQuizResult] = useState<QuizSubmitResultDto | null>(null);
+  const [lightboxImage, setLightboxImage] = useState<{ url: string; title: string } | null>(null);
 
   // State Tài liệu đính kèm & Bài tập nộp của Học viên
   const [materials, setMaterials] = useState<LessonMaterialDto[]>([]);
@@ -446,7 +447,7 @@ export const LessonPlayerPage: React.FC = () => {
                           <span style={{ fontWeight: 600, color: '#0f172a', fontSize: 14 }}>{m.title}</span>
                         </div>
                         <a
-                          href={m.fileUrl}
+                          href={resolveFileUrl(m.fileUrl)}
                           target="_blank"
                           rel="noreferrer"
                           style={{
@@ -589,20 +590,75 @@ export const LessonPlayerPage: React.FC = () => {
                               )}
                             </div>
 
+                            {q.questionImageUrl && (
+                              <div
+                                style={{
+                                  marginTop: 10,
+                                  padding: 10,
+                                  borderRadius: 8,
+                                  backgroundColor: '#f8fafc',
+                                  border: '1px solid #e2e8f0',
+                                  display: 'inline-flex',
+                                  flexDirection: 'column',
+                                  alignItems: 'flex-start',
+                                  gap: 8,
+                                }}
+                              >
+                                <img
+                                  src={resolveFileUrl(q.questionImageUrl)}
+                                  alt={`Minh họa câu ${q.orderIndex}`}
+                                  onClick={() =>
+                                    setLightboxImage({
+                                      url: resolveFileUrl(q.questionImageUrl),
+                                      title: `Câu ${q.orderIndex}: ${q.questionText}`,
+                                    })
+                                  }
+                                  style={{
+                                    maxHeight: 220,
+                                    maxWidth: '100%',
+                                    objectFit: 'contain',
+                                    borderRadius: 6,
+                                    cursor: 'zoom-in',
+                                  }}
+                                />
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setLightboxImage({
+                                      url: resolveFileUrl(q.questionImageUrl),
+                                      title: `Câu ${q.orderIndex}: ${q.questionText}`,
+                                    })
+                                  }
+                                  style={{
+                                    padding: '4px 10px',
+                                    borderRadius: 6,
+                                    border: '1px solid #cbd5e1',
+                                    backgroundColor: '#ffffff',
+                                    color: '#1e293b',
+                                    fontSize: 12,
+                                    fontWeight: 600,
+                                    cursor: 'pointer',
+                                  }}
+                                >
+                                  Phóng to ảnh câu hỏi
+                                </button>
+                              </div>
+                            )}
+
                             <div
                               style={{
                                 display: 'grid',
-                                gridTemplateColumns: '1fr 1fr',
+                                gridTemplateColumns: 'repeat(2, 1fr)',
                                 gap: 10,
                                 marginTop: 12,
                               }}
                             >
                               {(
                                 [
-                                  { key: 'A', label: q.optionA },
-                                  { key: 'B', label: q.optionB },
-                                  { key: 'C', label: q.optionC },
-                                  { key: 'D', label: q.optionD },
+                                  { key: 'A', label: q.optionA, imageUrl: q.optionAImageUrl },
+                                  { key: 'B', label: q.optionB, imageUrl: q.optionBImageUrl },
+                                  { key: 'C', label: q.optionC, imageUrl: q.optionCImageUrl },
+                                  { key: 'D', label: q.optionD, imageUrl: q.optionDImageUrl },
                                 ] as const
                               ).map((opt) => {
                                 const isChecked = chosen === opt.key;
@@ -610,29 +666,97 @@ export const LessonPlayerPage: React.FC = () => {
                                   <label
                                     key={opt.key}
                                     style={{
-                                      padding: '10px 12px',
-                                      borderRadius: 8,
+                                      padding: '12px',
+                                      borderRadius: 10,
                                       border: isChecked ? '2px solid #2563eb' : '1px solid #cbd5e1',
                                       backgroundColor: isChecked ? '#eff6ff' : '#ffffff',
                                       cursor: quizResult ? 'default' : 'pointer',
                                       display: 'flex',
-                                      alignItems: 'center',
-                                      gap: 8,
+                                      flexDirection: 'column',
+                                      justifyContent: 'space-between',
+                                      gap: 10,
                                       fontSize: 13.5,
                                       fontWeight: isChecked ? 600 : 400,
+                                      transition: 'border-color 0.15s ease, background-color 0.15s ease',
                                     }}
                                   >
-                                    <input
-                                      type="radio"
-                                      name={`quiz-q-${q.id}`}
-                                      value={opt.key}
-                                      checked={isChecked}
-                                      disabled={Boolean(quizResult)}
-                                      onChange={() => handleSelectOption(q.id, opt.key)}
-                                    />
-                                    <span>
-                                      <b>{opt.key}.</b> {opt.label}
-                                    </span>
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                                      <input
+                                        type="radio"
+                                        name={`quiz-q-${q.id}`}
+                                        value={opt.key}
+                                        checked={isChecked}
+                                        disabled={Boolean(quizResult)}
+                                        onChange={() => handleSelectOption(q.id, opt.key)}
+                                      />
+                                      <span>
+                                        <b>{opt.key}.</b>{' '}
+                                        {opt.label || (opt.imageUrl ? `Đáp án hình ${opt.key}` : '')}
+                                      </span>
+                                    </div>
+
+                                    {opt.imageUrl && (
+                                      <div
+                                        style={{
+                                          display: 'flex',
+                                          flexDirection: 'column',
+                                          alignItems: 'center',
+                                          gap: 8,
+                                          padding: 8,
+                                          borderRadius: 8,
+                                          backgroundColor: '#f8fafc',
+                                          border: '1px solid #e2e8f0',
+                                        }}
+                                      >
+                                        <img
+                                          src={resolveFileUrl(opt.imageUrl)}
+                                          alt={`Đáp án ${opt.key}`}
+                                          onClick={(e) => {
+                                            e.preventDefault();
+                                            e.stopPropagation();
+                                            setLightboxImage({
+                                              url: resolveFileUrl(opt.imageUrl),
+                                              title: `Câu ${q.orderIndex} — Đáp án ${opt.key}${
+                                                opt.label ? `: ${opt.label}` : ''
+                                              }`,
+                                            });
+                                          }}
+                                          style={{
+                                            maxHeight: 160,
+                                            width: '100%',
+                                            objectFit: 'contain',
+                                            borderRadius: 6,
+                                            cursor: 'zoom-in',
+                                          }}
+                                        />
+                                        <button
+                                          type="button"
+                                          onClick={(e) => {
+                                            e.preventDefault();
+                                            e.stopPropagation();
+                                            setLightboxImage({
+                                              url: resolveFileUrl(opt.imageUrl),
+                                              title: `Câu ${q.orderIndex} — Đáp án ${opt.key}${
+                                                opt.label ? `: ${opt.label}` : ''
+                                              }`,
+                                            });
+                                          }}
+                                          style={{
+                                            alignSelf: 'flex-end',
+                                            padding: '4px 10px',
+                                            borderRadius: 6,
+                                            border: '1px solid #cbd5e1',
+                                            backgroundColor: '#ffffff',
+                                            color: '#1e293b',
+                                            fontSize: 12,
+                                            fontWeight: 600,
+                                            cursor: 'pointer',
+                                          }}
+                                        >
+                                          Phóng to
+                                        </button>
+                                      </div>
+                                    )}
                                   </label>
                                 );
                               })}
@@ -823,7 +947,7 @@ export const LessonPlayerPage: React.FC = () => {
 
                     {mySubmission && (
                       <a
-                        href={mySubmission.submissionUrl}
+                        href={resolveFileUrl(mySubmission.submissionUrl)}
                         target="_blank"
                         rel="noreferrer"
                         style={{ fontSize: 13, fontWeight: 600, color: '#2563eb', textDecoration: 'none' }}
@@ -890,6 +1014,78 @@ export const LessonPlayerPage: React.FC = () => {
           )}
         </div>
       </div>
+
+      {/* Modal Phóng to hình ảnh (Lightbox) */}
+      {lightboxImage && (
+        <div
+          onClick={() => setLightboxImage(null)}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            backgroundColor: 'rgba(15, 23, 42, 0.85)',
+            zIndex: 9999,
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: 24,
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              backgroundColor: '#ffffff',
+              padding: 16,
+              borderRadius: 12,
+              maxWidth: '92vw',
+              maxHeight: '90vh',
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              gap: 12,
+              boxShadow: '0 20px 25px -5px rgba(0,0,0,0.4)',
+            }}
+          >
+            <div
+              style={{
+                width: '100%',
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                gap: 16,
+              }}
+            >
+              <span style={{ fontWeight: 700, color: '#0f172a', fontSize: 14 }}>{lightboxImage.title}</span>
+              <button
+                type="button"
+                onClick={() => setLightboxImage(null)}
+                style={{
+                  padding: '6px 12px',
+                  borderRadius: 6,
+                  border: 'none',
+                  backgroundColor: '#fee2e2',
+                  color: '#b91c1c',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                  fontSize: 13,
+                }}
+              >
+                Đóng
+              </button>
+            </div>
+            <img
+              src={lightboxImage.url}
+              alt={lightboxImage.title}
+              style={{
+                maxWidth: '86vw',
+                maxHeight: '78vh',
+                objectFit: 'contain',
+                borderRadius: 8,
+              }}
+            />
+          </div>
+        </div>
+      )}
     </div>
   );
 };

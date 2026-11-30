@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
-import { lmsService, toEmbedVideoUrl } from '../api/lmsService';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { lmsService, resolveFileUrl, toEmbedVideoUrl } from '../api/lmsService';
 import type {
   CourseDto,
   CreateUpdateLessonDto,
@@ -13,6 +13,7 @@ import type {
 
 export const AdminLessonsPage: React.FC = () => {
   const { courseId } = useParams<{ courseId: string }>();
+  const [searchParams, setSearchParams] = useSearchParams();
 
   const [course, setCourse] = useState<CourseDto | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -41,14 +42,23 @@ export const AdminLessonsPage: React.FC = () => {
   const [questionForm, setQuestionForm] = useState<CreateUpdateQuizQuestionDto>({
     lessonId: '',
     questionText: '',
+    questionImageUrl: '',
     optionA: '',
+    optionAImageUrl: '',
     optionB: '',
+    optionBImageUrl: '',
     optionC: '',
+    optionCImageUrl: '',
     optionD: '',
+    optionDImageUrl: '',
     correctOption: 'A',
     orderIndex: 1,
   });
   const [isSavingQuestion, setIsSavingQuestion] = useState(false);
+  const [uploadingQuizImageTarget, setUploadingQuizImageTarget] = useState<
+    'question' | 'A' | 'B' | 'C' | 'D' | null
+  >(null);
+  const [lightboxImage, setLightboxImage] = useState<{ url: string; title: string } | null>(null);
 
   // State Quản lý Tài liệu đính kèm & Bài nộp của Học viên
   const [activeAttachLesson, setActiveAttachLesson] = useState<LessonDto | null>(null);
@@ -80,6 +90,27 @@ export const AdminLessonsPage: React.FC = () => {
   useEffect(() => {
     loadCourseDetail();
   }, [courseId]);
+
+  const openAttachmentsLessonId = searchParams.get('openAttachments');
+
+  useEffect(() => {
+    if (!openAttachmentsLessonId || !course?.lessons) return;
+    const targetLesson = course.lessons.find((l) => l.id === openAttachmentsLessonId);
+    if (targetLesson) {
+      setActiveQuizLesson(null);
+      setActiveAttachLesson(targetLesson);
+      loadAttachmentsAndSubmissions(targetLesson);
+
+      const nextParams = new URLSearchParams(searchParams);
+      nextParams.delete('openAttachments');
+      setSearchParams(nextParams, { replace: true });
+
+      setTimeout(() => {
+        const el = document.getElementById(`lesson-card-${targetLesson.id}`);
+        el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 100);
+    }
+  }, [course, openAttachmentsLessonId]);
 
   const openAddForm = () => {
     const nextOrder = (course?.lessons.length || 0) + 1;
@@ -213,10 +244,15 @@ export const AdminLessonsPage: React.FC = () => {
     setQuestionForm({
       lessonId,
       questionText: '',
+      questionImageUrl: '',
       optionA: '',
+      optionAImageUrl: '',
       optionB: '',
+      optionBImageUrl: '',
       optionC: '',
+      optionCImageUrl: '',
       optionD: '',
+      optionDImageUrl: '',
       correctOption: 'A',
       orderIndex: nextOrder,
     });
@@ -237,26 +273,96 @@ export const AdminLessonsPage: React.FC = () => {
     setQuestionForm({
       lessonId: q.lessonId,
       questionText: q.questionText,
-      optionA: q.optionA,
-      optionB: q.optionB,
-      optionC: q.optionC,
-      optionD: q.optionD,
+      questionImageUrl: q.questionImageUrl || '',
+      optionA: q.optionA || '',
+      optionAImageUrl: q.optionAImageUrl || '',
+      optionB: q.optionB || '',
+      optionBImageUrl: q.optionBImageUrl || '',
+      optionC: q.optionC || '',
+      optionCImageUrl: q.optionCImageUrl || '',
+      optionD: q.optionD || '',
+      optionDImageUrl: q.optionDImageUrl || '',
       correctOption: q.correctOption,
       orderIndex: q.orderIndex,
     });
   };
 
+  const handleUploadQuizImage = async (
+    target: 'question' | 'A' | 'B' | 'C' | 'D',
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      setUploadingQuizImageTarget(target);
+      setFeedback(null);
+      const uploaded = await lmsService.uploadFile(file);
+      setQuestionForm((prev) => {
+        if (target === 'question') return { ...prev, questionImageUrl: uploaded.fileUrl };
+        if (target === 'A') return { ...prev, optionAImageUrl: uploaded.fileUrl };
+        if (target === 'B') return { ...prev, optionBImageUrl: uploaded.fileUrl };
+        if (target === 'C') return { ...prev, optionCImageUrl: uploaded.fileUrl };
+        return { ...prev, optionDImageUrl: uploaded.fileUrl };
+      });
+      setFeedback({
+        type: 'success',
+        text: `Đã tải ảnh "${uploaded.fileName}" cho ${
+          target === 'question' ? 'câu hỏi' : `Đáp án ${target}`
+        }.`,
+      });
+    } catch (err: any) {
+      setFeedback({
+        type: 'error',
+        text: err.response?.data?.error?.message || 'Tải ảnh lên thất bại.',
+      });
+    } finally {
+      setUploadingQuizImageTarget(null);
+      e.target.value = '';
+    }
+  };
+
   const handleSaveQuestion = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!activeQuizLesson) return;
+
+    const optionChecks: Array<{ key: string; text?: string; img?: string | null }> = [
+      { key: 'A', text: questionForm.optionA, img: questionForm.optionAImageUrl },
+      { key: 'B', text: questionForm.optionB, img: questionForm.optionBImageUrl },
+      { key: 'C', text: questionForm.optionC, img: questionForm.optionCImageUrl },
+      { key: 'D', text: questionForm.optionD, img: questionForm.optionDImageUrl },
+    ];
+
+    for (const opt of optionChecks) {
+      if (!opt.text?.trim() && !opt.img?.trim()) {
+        setFeedback({
+          type: 'error',
+          text: `Lựa chọn ${opt.key} phải có ít nhất nội dung văn bản hoặc hình ảnh.`,
+        });
+        return;
+      }
+    }
+
     try {
       setIsSavingQuestion(true);
       setFeedback(null);
+      const payload: CreateUpdateQuizQuestionDto = {
+        ...questionForm,
+        questionText: questionForm.questionText.trim(),
+        questionImageUrl: questionForm.questionImageUrl?.trim() || null,
+        optionA: questionForm.optionA?.trim() || '',
+        optionAImageUrl: questionForm.optionAImageUrl?.trim() || null,
+        optionB: questionForm.optionB?.trim() || '',
+        optionBImageUrl: questionForm.optionBImageUrl?.trim() || null,
+        optionC: questionForm.optionC?.trim() || '',
+        optionCImageUrl: questionForm.optionCImageUrl?.trim() || null,
+        optionD: questionForm.optionD?.trim() || '',
+        optionDImageUrl: questionForm.optionDImageUrl?.trim() || null,
+      };
       if (editingQuestionId) {
-        await lmsService.updateQuizQuestion(editingQuestionId, questionForm);
+        await lmsService.updateQuizQuestion(editingQuestionId, payload);
         setFeedback({ type: 'success', text: 'Đã cập nhật câu hỏi trắc nghiệm.' });
       } else {
-        await lmsService.createQuizQuestion(questionForm);
+        await lmsService.createQuizQuestion(payload);
         setFeedback({ type: 'success', text: 'Đã thêm câu hỏi trắc nghiệm mới.' });
       }
       await loadQuizQuestions(activeQuizLesson);
@@ -608,6 +714,7 @@ export const AdminLessonsPage: React.FC = () => {
 
             return (
               <div
+                id={`lesson-card-${lesson.id}`}
                 key={lesson.id}
                 style={{
                   backgroundColor: '#ffffff',
@@ -884,7 +991,7 @@ export const AdminLessonsPage: React.FC = () => {
                                 {m.fileType}
                               </span>
                               <a
-                                href={m.fileUrl}
+                                href={resolveFileUrl(m.fileUrl)}
                                 target="_blank"
                                 rel="noreferrer"
                                 style={{ fontWeight: 600, color: '#1d4ed8', textDecoration: 'none', fontSize: 14 }}
@@ -946,7 +1053,7 @@ export const AdminLessonsPage: React.FC = () => {
                                   <span style={{ fontSize: 13, color: '#64748b' }}>({sub.studentEmail})</span>
                                 </div>
                                 <a
-                                  href={sub.submissionUrl}
+                                  href={resolveFileUrl(sub.submissionUrl)}
                                   target="_blank"
                                   rel="noreferrer"
                                   style={{
@@ -1055,7 +1162,7 @@ export const AdminLessonsPage: React.FC = () => {
                       Bộ câu hỏi trắc nghiệm — {lesson.title} ({quizQuestions.length} câu)
                     </h3>
                     <p style={{ fontSize: 13, color: '#475569', marginBottom: 16 }}>
-                      Khi bài học có câu hỏi trắc nghiệm, Học viên phải nộp bài đạt từ <b>70%</b> trở lên mới tự động hoàn thành bài học.
+                      Khi bài học có câu hỏi trắc nghiệm, Học viên phải nộp bài đạt từ <b>70%</b> trở lên mới tự động hoàn thành bài học. Mỗi đáp án A, B, C, D có thể nhập <b>Văn bản</b>, <b>Hình ảnh</b> hoặc <b>cả hai</b>.
                     </p>
 
                     {/* Form Thêm / Sửa câu hỏi */}
@@ -1083,7 +1190,7 @@ export const AdminLessonsPage: React.FC = () => {
                             required
                             value={questionForm.questionText}
                             onChange={(e) => setQuestionForm({ ...questionForm, questionText: e.target.value })}
-                            placeholder="Ví dụ: Trong ABP Framework, tầng nào chứa AggregateRoot?"
+                            placeholder="Ví dụ: Hình nào bên dưới mô tả đúng kiến trúc Clean Architecture?"
                             style={{ width: '100%', padding: 9, borderRadius: 6, border: '1px solid #cbd5e1' }}
                           />
                         </div>
@@ -1127,65 +1234,322 @@ export const AdminLessonsPage: React.FC = () => {
                         </div>
                       </div>
 
-                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 14 }}>
-                        <div>
-                          <label style={{ display: 'block', fontSize: 12.5, fontWeight: 600, marginBottom: 4 }}>
-                            Lựa chọn A *
-                          </label>
+                      {/* Hình ảnh minh họa cho câu hỏi (Tùy chọn) */}
+                      <div
+                        style={{
+                          padding: 12,
+                          marginBottom: 14,
+                          borderRadius: 8,
+                          backgroundColor: '#f8fafc',
+                          border: '1px dashed #cbd5e1',
+                        }}
+                      >
+                        <label style={{ display: 'block', fontSize: 12.5, fontWeight: 700, color: '#334155', marginBottom: 6 }}>
+                          Ảnh minh họa cho câu hỏi (Tùy chọn — Tải ảnh từ máy tính hoặc dán URL ảnh)
+                        </label>
+                        <div style={{ display: 'grid', gridTemplateColumns: '240px 1fr', gap: 10, alignItems: 'center' }}>
+                          <input
+                            type="file"
+                            accept="image/*"
+                            onChange={(e) => handleUploadQuizImage('question', e)}
+                            disabled={uploadingQuizImageTarget !== null}
+                            style={{
+                              width: '100%',
+                              padding: 6,
+                              fontSize: 12,
+                              borderRadius: 6,
+                              border: '1px solid #cbd5e1',
+                              backgroundColor: '#ffffff',
+                            }}
+                          />
                           <input
                             type="text"
-                            required
-                            value={questionForm.optionA}
-                            onChange={(e) => setQuestionForm({ ...questionForm, optionA: e.target.value })}
-                            placeholder="Nhập đáp án A"
-                            style={{ width: '100%', padding: 8, borderRadius: 6, border: '1px solid #cbd5e1' }}
+                            value={questionForm.questionImageUrl || ''}
+                            onChange={(e) => setQuestionForm({ ...questionForm, questionImageUrl: e.target.value })}
+                            placeholder="Hoặc dán trực tiếp link ảnh câu hỏi (https://...)"
+                            style={{ width: '100%', padding: 8, borderRadius: 6, border: '1px solid #cbd5e1', fontSize: 13 }}
                           />
                         </div>
-                        <div>
-                          <label style={{ display: 'block', fontSize: 12.5, fontWeight: 600, marginBottom: 4 }}>
-                            Lựa chọn B *
-                          </label>
-                          <input
-                            type="text"
-                            required
-                            value={questionForm.optionB}
-                            onChange={(e) => setQuestionForm({ ...questionForm, optionB: e.target.value })}
-                            placeholder="Nhập đáp án B"
-                            style={{ width: '100%', padding: 8, borderRadius: 6, border: '1px solid #cbd5e1' }}
-                          />
-                        </div>
-                        <div>
-                          <label style={{ display: 'block', fontSize: 12.5, fontWeight: 600, marginBottom: 4 }}>
-                            Lựa chọn C *
-                          </label>
-                          <input
-                            type="text"
-                            required
-                            value={questionForm.optionC}
-                            onChange={(e) => setQuestionForm({ ...questionForm, optionC: e.target.value })}
-                            placeholder="Nhập đáp án C"
-                            style={{ width: '100%', padding: 8, borderRadius: 6, border: '1px solid #cbd5e1' }}
-                          />
-                        </div>
-                        <div>
-                          <label style={{ display: 'block', fontSize: 12.5, fontWeight: 600, marginBottom: 4 }}>
-                            Lựa chọn D *
-                          </label>
-                          <input
-                            type="text"
-                            required
-                            value={questionForm.optionD}
-                            onChange={(e) => setQuestionForm({ ...questionForm, optionD: e.target.value })}
-                            placeholder="Nhập đáp án D"
-                            style={{ width: '100%', padding: 8, borderRadius: 6, border: '1px solid #cbd5e1' }}
-                          />
-                        </div>
+                        {uploadingQuizImageTarget === 'question' && (
+                          <div style={{ fontSize: 12, color: '#2563eb', marginTop: 6, fontWeight: 600 }}>
+                            Đang tải ảnh câu hỏi lên máy chủ...
+                          </div>
+                        )}
+                        {questionForm.questionImageUrl?.trim() && (
+                          <div style={{ marginTop: 10, display: 'flex', alignItems: 'center', gap: 12 }}>
+                            <img
+                              src={resolveFileUrl(questionForm.questionImageUrl)}
+                              alt="Ảnh minh họa câu hỏi"
+                              onClick={() =>
+                                setLightboxImage({
+                                  url: resolveFileUrl(questionForm.questionImageUrl),
+                                  title: 'Ảnh minh họa câu hỏi',
+                                })
+                              }
+                              style={{
+                                maxHeight: 110,
+                                maxWidth: 220,
+                                objectFit: 'contain',
+                                borderRadius: 6,
+                                border: '1px solid #cbd5e1',
+                                backgroundColor: '#ffffff',
+                                padding: 4,
+                                cursor: 'zoom-in',
+                              }}
+                            />
+                            <div style={{ display: 'flex', gap: 8 }}>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setLightboxImage({
+                                    url: resolveFileUrl(questionForm.questionImageUrl),
+                                    title: 'Ảnh minh họa câu hỏi',
+                                  })
+                                }
+                                style={{
+                                  padding: '5px 10px',
+                                  borderRadius: 6,
+                                  border: '1px solid #cbd5e1',
+                                  backgroundColor: '#ffffff',
+                                  color: '#1e293b',
+                                  fontSize: 12,
+                                  fontWeight: 600,
+                                  cursor: 'pointer',
+                                }}
+                              >
+                                Phóng to
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setQuestionForm({ ...questionForm, questionImageUrl: '' })}
+                                style={{
+                                  padding: '5px 10px',
+                                  borderRadius: 6,
+                                  border: 'none',
+                                  backgroundColor: '#fee2e2',
+                                  color: '#b91c1c',
+                                  fontSize: 12,
+                                  fontWeight: 600,
+                                  cursor: 'pointer',
+                                }}
+                              >
+                                Xóa ảnh
+                              </button>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+
+                      {/* 4 Lựa chọn A, B, C, D dạng Grid 2x2 (Hỗ trợ Text, Ảnh hoặc Cả hai) */}
+                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 12, marginBottom: 14 }}>
+                        {(
+                          [
+                            {
+                              key: 'A' as const,
+                              textValue: questionForm.optionA,
+                              imgValue: questionForm.optionAImageUrl || '',
+                              onTextChange: (val: string) => setQuestionForm({ ...questionForm, optionA: val }),
+                              onImgChange: (val: string) => setQuestionForm({ ...questionForm, optionAImageUrl: val }),
+                            },
+                            {
+                              key: 'B' as const,
+                              textValue: questionForm.optionB,
+                              imgValue: questionForm.optionBImageUrl || '',
+                              onTextChange: (val: string) => setQuestionForm({ ...questionForm, optionB: val }),
+                              onImgChange: (val: string) => setQuestionForm({ ...questionForm, optionBImageUrl: val }),
+                            },
+                            {
+                              key: 'C' as const,
+                              textValue: questionForm.optionC,
+                              imgValue: questionForm.optionCImageUrl || '',
+                              onTextChange: (val: string) => setQuestionForm({ ...questionForm, optionC: val }),
+                              onImgChange: (val: string) => setQuestionForm({ ...questionForm, optionCImageUrl: val }),
+                            },
+                            {
+                              key: 'D' as const,
+                              textValue: questionForm.optionD,
+                              imgValue: questionForm.optionDImageUrl || '',
+                              onTextChange: (val: string) => setQuestionForm({ ...questionForm, optionD: val }),
+                              onImgChange: (val: string) => setQuestionForm({ ...questionForm, optionDImageUrl: val }),
+                            },
+                          ]
+                        ).map((opt) => {
+                          const isCorrectOpt = questionForm.correctOption === opt.key;
+                          const isUploadingThis = uploadingQuizImageTarget === opt.key;
+                          return (
+                            <div
+                              key={opt.key}
+                              style={{
+                                padding: 12,
+                                borderRadius: 8,
+                                border: isCorrectOpt ? '2px solid #16a34a' : '1px solid #cbd5e1',
+                                backgroundColor: isCorrectOpt ? '#f0fdf4' : '#f8fafc',
+                              }}
+                            >
+                              <div
+                                style={{
+                                  display: 'flex',
+                                  justifyContent: 'space-between',
+                                  alignItems: 'center',
+                                  marginBottom: 6,
+                                }}
+                              >
+                                <label style={{ fontSize: 13, fontWeight: 700, color: '#0f172a' }}>
+                                  Lựa chọn {opt.key} (Nhập chữ hoặc chọn ảnh) *
+                                </label>
+                                {isCorrectOpt && (
+                                  <span
+                                    style={{
+                                      fontSize: 11,
+                                      fontWeight: 700,
+                                      padding: '2px 8px',
+                                      borderRadius: 999,
+                                      backgroundColor: '#dcfce7',
+                                      color: '#166534',
+                                    }}
+                                  >
+                                    Đáp án đúng
+                                  </span>
+                                )}
+                              </div>
+
+                              <input
+                                type="text"
+                                value={opt.textValue}
+                                onChange={(e) => opt.onTextChange(e.target.value)}
+                                placeholder={`Nhập nội dung đáp án ${opt.key} (có thể để trống nếu đã có ảnh)`}
+                                style={{
+                                  width: '100%',
+                                  padding: 8,
+                                  borderRadius: 6,
+                                  border: '1px solid #cbd5e1',
+                                  backgroundColor: '#ffffff',
+                                  marginBottom: 8,
+                                  fontSize: 13,
+                                }}
+                              />
+
+                              <div style={{ fontSize: 12, fontWeight: 600, color: '#475569', marginBottom: 4 }}>
+                                Ảnh đáp án {opt.key} (Tải từ máy hoặc dán URL):
+                              </div>
+                              <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                                <input
+                                  type="file"
+                                  accept="image/*"
+                                  onChange={(e) => handleUploadQuizImage(opt.key, e)}
+                                  disabled={uploadingQuizImageTarget !== null}
+                                  style={{
+                                    width: '100%',
+                                    padding: 5,
+                                    fontSize: 11.5,
+                                    borderRadius: 6,
+                                    border: '1px solid #cbd5e1',
+                                    backgroundColor: '#ffffff',
+                                  }}
+                                />
+                                <input
+                                  type="text"
+                                  value={opt.imgValue}
+                                  onChange={(e) => opt.onImgChange(e.target.value)}
+                                  placeholder={`Hoặc dán URL hình ảnh đáp án ${opt.key} (https://...)`}
+                                  style={{
+                                    width: '100%',
+                                    padding: 7,
+                                    borderRadius: 6,
+                                    border: '1px solid #cbd5e1',
+                                    backgroundColor: '#ffffff',
+                                    fontSize: 12.5,
+                                  }}
+                                />
+                              </div>
+
+                              {isUploadingThis && (
+                                <div style={{ fontSize: 12, color: '#2563eb', marginTop: 6, fontWeight: 600 }}>
+                                  Đang tải ảnh đáp án {opt.key}...
+                                </div>
+                              )}
+
+                              {opt.imgValue.trim() && (
+                                <div
+                                  style={{
+                                    marginTop: 8,
+                                    padding: 8,
+                                    borderRadius: 6,
+                                    backgroundColor: '#ffffff',
+                                    border: '1px solid #e2e8f0',
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'space-between',
+                                    gap: 8,
+                                  }}
+                                >
+                                  <img
+                                    src={resolveFileUrl(opt.imgValue)}
+                                    alt={`Đáp án ${opt.key}`}
+                                    onClick={() =>
+                                      setLightboxImage({
+                                        url: resolveFileUrl(opt.imgValue),
+                                        title: `Đáp án ${opt.key}${opt.textValue ? `: ${opt.textValue}` : ''}`,
+                                      })
+                                    }
+                                    style={{
+                                      height: 72,
+                                      maxWidth: 140,
+                                      objectFit: 'contain',
+                                      borderRadius: 4,
+                                      cursor: 'zoom-in',
+                                    }}
+                                  />
+                                  <div style={{ display: 'flex', gap: 6 }}>
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setLightboxImage({
+                                          url: resolveFileUrl(opt.imgValue),
+                                          title: `Đáp án ${opt.key}${opt.textValue ? `: ${opt.textValue}` : ''}`,
+                                        })
+                                      }
+                                      style={{
+                                        padding: '4px 8px',
+                                        borderRadius: 6,
+                                        border: '1px solid #cbd5e1',
+                                        backgroundColor: '#f8fafc',
+                                        color: '#1e293b',
+                                        fontSize: 11.5,
+                                        fontWeight: 600,
+                                        cursor: 'pointer',
+                                      }}
+                                    >
+                                      Phóng to
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => opt.onImgChange('')}
+                                      style={{
+                                        padding: '4px 8px',
+                                        borderRadius: 6,
+                                        border: 'none',
+                                        backgroundColor: '#fee2e2',
+                                        color: '#b91c1c',
+                                        fontSize: 11.5,
+                                        fontWeight: 600,
+                                        cursor: 'pointer',
+                                      }}
+                                    >
+                                      Xóa ảnh
+                                    </button>
+                                  </div>
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })}
                       </div>
 
                       <div style={{ display: 'flex', gap: 8 }}>
                         <button
                           type="submit"
-                          disabled={isSavingQuestion}
+                          disabled={isSavingQuestion || uploadingQuizImageTarget !== null}
                           style={{
                             padding: '8px 16px',
                             backgroundColor: '#059669',
@@ -1193,7 +1557,7 @@ export const AdminLessonsPage: React.FC = () => {
                             border: 'none',
                             borderRadius: 6,
                             fontWeight: 600,
-                            cursor: isSavingQuestion ? 'not-allowed' : 'pointer',
+                            cursor: isSavingQuestion || uploadingQuizImageTarget !== null ? 'not-allowed' : 'pointer',
                             fontSize: 13.5,
                           }}
                         >
@@ -1233,82 +1597,191 @@ export const AdminLessonsPage: React.FC = () => {
                       </div>
                     ) : (
                       <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                        {quizQuestions.map((q) => (
-                          <div
-                            key={q.id}
-                            style={{
-                              padding: 14,
-                              backgroundColor: '#ffffff',
-                              borderRadius: 8,
-                              border: '1px solid #e2e8f0',
-                              display: 'flex',
-                              justifyContent: 'space-between',
-                              alignItems: 'flex-start',
-                              gap: 12,
-                            }}
-                          >
-                            <div>
-                              <div style={{ fontWeight: 700, color: '#0f172a', fontSize: 14 }}>
-                                Câu {q.orderIndex}: {q.questionText}
-                              </div>
-                              <div
-                                style={{
-                                  display: 'grid',
-                                  gridTemplateColumns: '1fr 1fr',
-                                  gap: '4px 18px',
-                                  marginTop: 6,
-                                  fontSize: 13,
-                                  color: '#334155',
-                                }}
-                              >
-                                <span style={{ fontWeight: q.correctOption === 'A' ? 700 : 400, color: q.correctOption === 'A' ? '#15803d' : undefined }}>
-                                  A. {q.optionA} {q.correctOption === 'A' && '(Đúng)'}
-                                </span>
-                                <span style={{ fontWeight: q.correctOption === 'B' ? 700 : 400, color: q.correctOption === 'B' ? '#15803d' : undefined }}>
-                                  B. {q.optionB} {q.correctOption === 'B' && '(Đúng)'}
-                                </span>
-                                <span style={{ fontWeight: q.correctOption === 'C' ? 700 : 400, color: q.correctOption === 'C' ? '#15803d' : undefined }}>
-                                  C. {q.optionC} {q.correctOption === 'C' && '(Đúng)'}
-                                </span>
-                                <span style={{ fontWeight: q.correctOption === 'D' ? 700 : 400, color: q.correctOption === 'D' ? '#15803d' : undefined }}>
-                                  D. {q.optionD} {q.correctOption === 'D' && '(Đúng)'}
-                                </span>
-                              </div>
-                            </div>
+                        {quizQuestions.map((q) => {
+                          const optionsList = [
+                            { key: 'A', text: q.optionA, img: q.optionAImageUrl },
+                            { key: 'B', text: q.optionB, img: q.optionBImageUrl },
+                            { key: 'C', text: q.optionC, img: q.optionCImageUrl },
+                            { key: 'D', text: q.optionD, img: q.optionDImageUrl },
+                          ];
+                          return (
+                            <div
+                              key={q.id}
+                              style={{
+                                padding: 14,
+                                backgroundColor: '#ffffff',
+                                borderRadius: 8,
+                                border: '1px solid #e2e8f0',
+                                display: 'flex',
+                                justifyContent: 'space-between',
+                                alignItems: 'flex-start',
+                                gap: 12,
+                              }}
+                            >
+                              <div style={{ flex: 1 }}>
+                                <div style={{ fontWeight: 700, color: '#0f172a', fontSize: 14 }}>
+                                  Câu {q.orderIndex}: {q.questionText}
+                                </div>
 
-                            <div style={{ display: 'flex', gap: 6 }}>
-                              <button
-                                onClick={() => handleEditQuestion(q)}
-                                style={{
-                                  padding: '5px 10px',
-                                  borderRadius: 6,
-                                  border: '1px solid #cbd5e1',
-                                  backgroundColor: '#ffffff',
-                                  fontSize: 12.5,
-                                  fontWeight: 600,
-                                  cursor: 'pointer',
-                                }}
-                              >
-                                Sửa
-                              </button>
-                              <button
-                                onClick={() => handleDeleteQuestion(q)}
-                                style={{
-                                  padding: '5px 10px',
-                                  borderRadius: 6,
-                                  border: 'none',
-                                  backgroundColor: '#fee2e2',
-                                  color: '#b91c1c',
-                                  fontSize: 12.5,
-                                  fontWeight: 600,
-                                  cursor: 'pointer',
-                                }}
-                              >
-                                Xóa
-                              </button>
+                                {q.questionImageUrl && (
+                                  <div style={{ marginTop: 8, display: 'inline-flex', flexDirection: 'column', alignItems: 'flex-start', gap: 6 }}>
+                                    <img
+                                      src={resolveFileUrl(q.questionImageUrl)}
+                                      alt={`Câu ${q.orderIndex}`}
+                                      onClick={() =>
+                                        setLightboxImage({
+                                          url: resolveFileUrl(q.questionImageUrl),
+                                          title: `Câu ${q.orderIndex}: ${q.questionText}`,
+                                        })
+                                      }
+                                      style={{
+                                        maxHeight: 130,
+                                        maxWidth: 260,
+                                        objectFit: 'contain',
+                                        borderRadius: 6,
+                                        border: '1px solid #cbd5e1',
+                                        padding: 4,
+                                        backgroundColor: '#f8fafc',
+                                        cursor: 'zoom-in',
+                                      }}
+                                    />
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setLightboxImage({
+                                          url: resolveFileUrl(q.questionImageUrl),
+                                          title: `Câu ${q.orderIndex}: ${q.questionText}`,
+                                        })
+                                      }
+                                      style={{
+                                        padding: '3px 8px',
+                                        borderRadius: 6,
+                                        border: '1px solid #cbd5e1',
+                                        backgroundColor: '#ffffff',
+                                        color: '#1e293b',
+                                        fontSize: 11.5,
+                                        fontWeight: 600,
+                                        cursor: 'pointer',
+                                      }}
+                                    >
+                                      Phóng to
+                                    </button>
+                                  </div>
+                                )}
+
+                                <div
+                                  style={{
+                                    display: 'grid',
+                                    gridTemplateColumns: 'repeat(2, 1fr)',
+                                    gap: 8,
+                                    marginTop: 8,
+                                    fontSize: 13,
+                                    color: '#334155',
+                                  }}
+                                >
+                                  {optionsList.map((opt) => {
+                                    const isCorrect = q.correctOption === opt.key;
+                                    return (
+                                      <div
+                                        key={opt.key}
+                                        style={{
+                                          padding: '8px 10px',
+                                          borderRadius: 6,
+                                          border: isCorrect ? '1.5px solid #16a34a' : '1px solid #e2e8f0',
+                                          backgroundColor: isCorrect ? '#f0fdf4' : '#f8fafc',
+                                          fontWeight: isCorrect ? 700 : 400,
+                                          color: isCorrect ? '#15803d' : '#334155',
+                                        }}
+                                      >
+                                        <div>
+                                          {opt.key}. {opt.text || (opt.img ? '[Đáp án hình ảnh]' : '')}{' '}
+                                          {isCorrect && '(Đúng)'}
+                                        </div>
+                                        {opt.img && (
+                                          <div style={{ marginTop: 6, display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 6 }}>
+                                            <img
+                                              src={resolveFileUrl(opt.img)}
+                                              alt={`Đáp án ${opt.key}`}
+                                              onClick={() =>
+                                                setLightboxImage({
+                                                  url: resolveFileUrl(opt.img),
+                                                  title: `Câu ${q.orderIndex} - Đáp án ${opt.key}`,
+                                                })
+                                              }
+                                              style={{
+                                                maxHeight: 90,
+                                                maxWidth: '100%',
+                                                objectFit: 'contain',
+                                                borderRadius: 4,
+                                                border: '1px solid #cbd5e1',
+                                                backgroundColor: '#ffffff',
+                                                padding: 2,
+                                                cursor: 'zoom-in',
+                                              }}
+                                            />
+                                            <button
+                                              type="button"
+                                              onClick={() =>
+                                                setLightboxImage({
+                                                  url: resolveFileUrl(opt.img),
+                                                  title: `Câu ${q.orderIndex} - Đáp án ${opt.key}`,
+                                                })
+                                              }
+                                              style={{
+                                                padding: '3px 8px',
+                                                borderRadius: 6,
+                                                border: '1px solid #cbd5e1',
+                                                backgroundColor: '#ffffff',
+                                                color: '#1e293b',
+                                                fontSize: 11,
+                                                fontWeight: 600,
+                                                cursor: 'pointer',
+                                              }}
+                                            >
+                                              Phóng to
+                                            </button>
+                                          </div>
+                                        )}
+                                      </div>
+                                    );
+                                  })}
+                                </div>
+                              </div>
+
+                              <div style={{ display: 'flex', gap: 6 }}>
+                                <button
+                                  onClick={() => handleEditQuestion(q)}
+                                  style={{
+                                    padding: '5px 10px',
+                                    borderRadius: 6,
+                                    border: '1px solid #cbd5e1',
+                                    backgroundColor: '#ffffff',
+                                    fontSize: 12.5,
+                                    fontWeight: 600,
+                                    cursor: 'pointer',
+                                  }}
+                                >
+                                  Sửa
+                                </button>
+                                <button
+                                  onClick={() => handleDeleteQuestion(q)}
+                                  style={{
+                                    padding: '5px 10px',
+                                    borderRadius: 6,
+                                    border: 'none',
+                                    backgroundColor: '#fee2e2',
+                                    color: '#b91c1c',
+                                    fontSize: 12.5,
+                                    fontWeight: 600,
+                                    cursor: 'pointer',
+                                  }}
+                                >
+                                  Xóa
+                                </button>
+                              </div>
                             </div>
-                          </div>
-                        ))}
+                          );
+                        })}
                       </div>
                     )}
                   </div>
@@ -1318,6 +1791,78 @@ export const AdminLessonsPage: React.FC = () => {
           })
         )}
       </div>
+
+      {/* Modal Phóng to hình ảnh (Lightbox) */}
+      {lightboxImage && (
+        <div
+          onClick={() => setLightboxImage(null)}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            backgroundColor: 'rgba(15, 23, 42, 0.85)',
+            zIndex: 9999,
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: 24,
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              backgroundColor: '#ffffff',
+              padding: 16,
+              borderRadius: 12,
+              maxWidth: '92vw',
+              maxHeight: '90vh',
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              gap: 12,
+              boxShadow: '0 20px 25px -5px rgba(0,0,0,0.4)',
+            }}
+          >
+            <div
+              style={{
+                width: '100%',
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                gap: 16,
+              }}
+            >
+              <span style={{ fontWeight: 700, color: '#0f172a', fontSize: 14 }}>{lightboxImage.title}</span>
+              <button
+                type="button"
+                onClick={() => setLightboxImage(null)}
+                style={{
+                  padding: '6px 12px',
+                  borderRadius: 6,
+                  border: 'none',
+                  backgroundColor: '#fee2e2',
+                  color: '#b91c1c',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                  fontSize: 13,
+                }}
+              >
+                Đóng
+              </button>
+            </div>
+            <img
+              src={lightboxImage.url}
+              alt={lightboxImage.title}
+              style={{
+                maxWidth: '86vw',
+                maxHeight: '78vh',
+                objectFit: 'contain',
+                borderRadius: 8,
+              }}
+            />
+          </div>
+        </div>
+      )}
     </div>
   );
 };

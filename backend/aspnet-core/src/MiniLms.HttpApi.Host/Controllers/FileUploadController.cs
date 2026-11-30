@@ -21,7 +21,7 @@ public class FileUploadController : AbpControllerBase
 {
     private static readonly string[] AllowedExtensions =
     {
-        ".pdf", ".doc", ".docx", ".zip", ".rar", ".txt", ".ppt", ".pptx", ".xls", ".xlsx", ".png", ".jpg", ".jpeg", ".md"
+        ".pdf", ".doc", ".docx", ".zip", ".rar", ".txt", ".ppt", ".pptx", ".xls", ".xlsx", ".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".md"
     };
 
     private const long MaxFileSizeBytes = 20 * 1024 * 1024; // 20 MB

@@ -143,6 +143,20 @@ export const AdminCoursesPage: React.FC = () => {
 
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
           <Link
+            to="/admin/dashboard"
+            style={{
+              padding: '10px 18px',
+              backgroundColor: '#1e3a8a',
+              color: '#ffffff',
+              textDecoration: 'none',
+              borderRadius: 8,
+              fontWeight: 600,
+              fontSize: 14,
+            }}
+          >
+            Xem Dashboard Thống kê
+          </Link>
+          <Link
             to="/admin/students"
             style={{
               padding: '10px 18px',

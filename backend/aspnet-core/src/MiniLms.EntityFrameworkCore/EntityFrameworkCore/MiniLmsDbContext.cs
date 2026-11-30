@@ -184,10 +184,15 @@ public class MiniLmsDbContext :
             b.ConfigureByConvention();
 
             b.Property(x => x.QuestionText).IsRequired().HasMaxLength(1000);
+            b.Property(x => x.QuestionImageUrl).HasMaxLength(1000);
             b.Property(x => x.OptionA).IsRequired().HasMaxLength(500);
+            b.Property(x => x.OptionAImageUrl).HasMaxLength(1000);
             b.Property(x => x.OptionB).IsRequired().HasMaxLength(500);
+            b.Property(x => x.OptionBImageUrl).HasMaxLength(1000);
             b.Property(x => x.OptionC).IsRequired().HasMaxLength(500);
+            b.Property(x => x.OptionCImageUrl).HasMaxLength(1000);
             b.Property(x => x.OptionD).IsRequired().HasMaxLength(500);
+            b.Property(x => x.OptionDImageUrl).HasMaxLength(1000);
             b.Property(x => x.CorrectOption).IsRequired().HasMaxLength(2);
 
             b.HasOne<Lesson>()

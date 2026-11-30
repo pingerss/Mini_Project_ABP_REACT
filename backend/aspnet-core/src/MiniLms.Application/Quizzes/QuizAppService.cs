@@ -75,7 +75,12 @@ public class QuizAppService : ApplicationService, IQuizAppService
             input.OptionC,
             input.OptionD,
             input.CorrectOption,
-            input.OrderIndex
+            input.OrderIndex,
+            input.QuestionImageUrl,
+            input.OptionAImageUrl,
+            input.OptionBImageUrl,
+            input.OptionCImageUrl,
+            input.OptionDImageUrl
         );
 
         await _questionRepository.InsertAsync(question, autoSave: true);
@@ -97,7 +102,12 @@ public class QuizAppService : ApplicationService, IQuizAppService
             input.OptionC,
             input.OptionD,
             input.CorrectOption,
-            input.OrderIndex
+            input.OrderIndex,
+            input.QuestionImageUrl,
+            input.OptionAImageUrl,
+            input.OptionBImageUrl,
+            input.OptionCImageUrl,
+            input.OptionDImageUrl
         );
 
         await _questionRepository.UpdateAsync(question, autoSave: true);
@@ -145,10 +155,15 @@ public class QuizAppService : ApplicationService, IQuizAppService
             {
                 Id = q.Id,
                 QuestionText = q.QuestionText,
+                QuestionImageUrl = q.QuestionImageUrl,
                 OptionA = q.OptionA,
+                OptionAImageUrl = q.OptionAImageUrl,
                 OptionB = q.OptionB,
+                OptionBImageUrl = q.OptionBImageUrl,
                 OptionC = q.OptionC,
+                OptionCImageUrl = q.OptionCImageUrl,
                 OptionD = q.OptionD,
+                OptionDImageUrl = q.OptionDImageUrl,
                 OrderIndex = q.OrderIndex
             }).ToList()
         };
@@ -282,10 +297,15 @@ public class QuizAppService : ApplicationService, IQuizAppService
             Id = q.Id,
             LessonId = q.LessonId,
             QuestionText = q.QuestionText,
+            QuestionImageUrl = q.QuestionImageUrl,
             OptionA = q.OptionA,
+            OptionAImageUrl = q.OptionAImageUrl,
             OptionB = q.OptionB,
+            OptionBImageUrl = q.OptionBImageUrl,
             OptionC = q.OptionC,
+            OptionCImageUrl = q.OptionCImageUrl,
             OptionD = q.OptionD,
+            OptionDImageUrl = q.OptionDImageUrl,
             CorrectOption = q.CorrectOption,
             OrderIndex = q.OrderIndex
         };

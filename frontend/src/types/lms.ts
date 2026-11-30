@@ -108,10 +108,15 @@ export interface QuizQuestionManageDto {
   id: string;
   lessonId: string;
   questionText: string;
+  questionImageUrl?: string | null;
   optionA: string;
+  optionAImageUrl?: string | null;
   optionB: string;
+  optionBImageUrl?: string | null;
   optionC: string;
+  optionCImageUrl?: string | null;
   optionD: string;
+  optionDImageUrl?: string | null;
   correctOption: 'A' | 'B' | 'C' | 'D' | string;
   orderIndex: number;
 }
@@ -119,10 +124,15 @@ export interface QuizQuestionManageDto {
 export interface CreateUpdateQuizQuestionDto {
   lessonId: string;
   questionText: string;
+  questionImageUrl?: string | null;
   optionA: string;
+  optionAImageUrl?: string | null;
   optionB: string;
+  optionBImageUrl?: string | null;
   optionC: string;
+  optionCImageUrl?: string | null;
   optionD: string;
+  optionDImageUrl?: string | null;
   correctOption: 'A' | 'B' | 'C' | 'D' | string;
   orderIndex: number;
 }
@@ -130,10 +140,15 @@ export interface CreateUpdateQuizQuestionDto {
 export interface StudentQuizQuestionItemDto {
   id: string;
   questionText: string;
+  questionImageUrl?: string | null;
   optionA: string;
+  optionAImageUrl?: string | null;
   optionB: string;
+  optionBImageUrl?: string | null;
   optionC: string;
+  optionCImageUrl?: string | null;
   optionD: string;
+  optionDImageUrl?: string | null;
   orderIndex: number;
 }
 
@@ -239,4 +254,93 @@ export interface StudentAccountDto {
   email: string;
   creationTime: string;
   enrolledCourses: StudentEnrolledCourseItemDto[];
+}
+
+export interface DashboardInstructorOptionDto {
+  id: string;
+  userName: string;
+  email: string;
+  courseCount: number;
+}
+
+export interface CourseAnalyticsDto {
+  courseId: string;
+  title: string;
+  instructorName: string;
+  status: number;
+  lessonCount: number;
+  quizQuestionCount: number;
+  studentCount: number;
+  completedStudentCount: number;
+  activeStudentCount: number;
+  averageProgressPercent: number;
+  quizAttemptCount: number;
+  quizPassRatePercent: number;
+  averageQuizScorePercent: number;
+  submissionCount: number;
+  pendingGradingCount: number;
+  averageAssignmentGrade?: number | null;
+}
+
+export interface PendingSubmissionItemDto {
+  submissionId: string;
+  courseId: string;
+  courseTitle: string;
+  lessonId: string;
+  lessonTitle: string;
+  studentId: string;
+  studentUserName: string;
+  studentEmail: string;
+  submissionUrl: string;
+  note: string;
+  submittedAt: string;
+}
+
+export interface StudentPerformanceItemDto {
+  studentId: string;
+  userName: string;
+  email: string;
+  enrolledCoursesCount: number;
+  completedCoursesCount: number;
+  averageProgressPercent: number;
+  quizAttemptCount: number;
+  averageQuizScorePercent?: number | null;
+  submittedAssignmentsCount: number;
+  gradedAssignmentsCount: number;
+  averageAssignmentGrade?: number | null;
+  lastActivityAt?: string | null;
+}
+
+export interface DashboardSummaryDto {
+  isAdminView: boolean;
+  selectedInstructorId?: string | null;
+
+  totalCourses: number;
+  publishedCourses: number;
+  draftCourses: number;
+  archivedCourses: number;
+  totalLessons: number;
+  totalQuizQuestions: number;
+
+  totalUniqueStudents: number;
+  totalEnrollments: number;
+  completedEnrollments: number;
+  activeEnrollments: number;
+  averageProgressPercent: number;
+
+  totalQuizAttempts: number;
+  passedQuizAttempts: number;
+  failedQuizAttempts: number;
+  quizPassRatePercent: number;
+  averageQuizScorePercent: number;
+
+  totalSubmissions: number;
+  gradedSubmissions: number;
+  pendingGradingCount: number;
+  averageAssignmentGrade?: number | null;
+
+  instructors: DashboardInstructorOptionDto[];
+  courseAnalytics: CourseAnalyticsDto[];
+  pendingSubmissions: PendingSubmissionItemDto[];
+  studentPerformances: StudentPerformanceItemDto[];
 }

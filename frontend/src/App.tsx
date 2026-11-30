@@ -4,6 +4,7 @@ import { lmsService } from './api/lmsService';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { AdminCoursesPage } from './pages/AdminCoursesPage';
+import { AdminDashboardPage } from './pages/AdminDashboardPage';
 import { AdminLessonsPage } from './pages/AdminLessonsPage';
 import { AdminStudentsPage } from './pages/AdminStudentsPage';
 import { CourseDetailPage } from './pages/CourseDetailPage';
@@ -83,6 +84,20 @@ const Navbar: React.FC = () => {
               )}
               {isInstructorOrAdmin && (
                 <>
+                  <Link
+                    to="/admin/dashboard"
+                    style={{
+                      color: '#ffffff',
+                      textDecoration: 'none',
+                      fontWeight: 700,
+                      padding: '4px 10px',
+                      borderRadius: 6,
+                      backgroundColor: '#2563eb',
+                      border: '1px solid #93c5fd',
+                    }}
+                  >
+                    Dashboard
+                  </Link>
                   <Link
                     to="/admin"
                     style={{
@@ -321,6 +336,14 @@ export const App: React.FC = () => {
             element={
               <ProtectedRoute>
                 <LessonPlayerPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/dashboard"
+            element={
+              <ProtectedRoute requireAdmin>
+                <AdminDashboardPage />
               </ProtectedRoute>
             }
           />

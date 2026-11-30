@@ -5,6 +5,7 @@ using System.Linq;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Cors;
 using Microsoft.AspNetCore.Extensions.DependencyInjection;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -220,5 +221,41 @@ public class MiniLmsHttpApiHostModule : AbpModule
         app.UseAuditing();
         app.UseAbpSerilogEnrichers();
         app.UseConfiguredEndpoints();
+
+        EnsureQuizImageColumnsExist(context);
+    }
+
+    private static void EnsureQuizImageColumnsExist(ApplicationInitializationContext context)
+    {
+        try
+        {
+            using var scope = context.ServiceProvider.CreateScope();
+            var dbContext = scope.ServiceProvider.GetRequiredService<MiniLmsDbContext>();
+            dbContext.Database.ExecuteSqlRaw(@"
+                IF OBJECT_ID('QuizQuestions', 'U') IS NOT NULL
+                BEGIN
+                    IF COL_LENGTH('QuizQuestions', 'QuestionImageUrl') IS NULL
+                        ALTER TABLE [QuizQuestions] ADD [QuestionImageUrl] nvarchar(1000) NULL;
+                    IF COL_LENGTH('QuizQuestions', 'OptionAImageUrl') IS NULL
+                        ALTER TABLE [QuizQuestions] ADD [OptionAImageUrl] nvarchar(1000) NULL;
+                    IF COL_LENGTH('QuizQuestions', 'OptionBImageUrl') IS NULL
+                        ALTER TABLE [QuizQuestions] ADD [OptionBImageUrl] nvarchar(1000) NULL;
+                    IF COL_LENGTH('QuizQuestions', 'OptionCImageUrl') IS NULL
+                        ALTER TABLE [QuizQuestions] ADD [OptionCImageUrl] nvarchar(1000) NULL;
+                    IF COL_LENGTH('QuizQuestions', 'OptionDImageUrl') IS NULL
+                        ALTER TABLE [QuizQuestions] ADD [OptionDImageUrl] nvarchar(1000) NULL;
+                END
+                IF OBJECT_ID('__EFMigrationsHistory', 'U') IS NOT NULL
+                BEGIN
+                    IF NOT EXISTS (SELECT 1 FROM [__EFMigrationsHistory] WHERE [MigrationId] = N'20261130100000_Added_Quiz_Image_Options')
+                        INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+                        VALUES (N'20261130100000_Added_Quiz_Image_Options', N'8.0.4');
+                END
+            ");
+        }
+        catch
+        {
+            // Ignore if DB is not reachable yet on startup
+        }
     }
 }

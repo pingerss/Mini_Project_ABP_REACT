@@ -70,7 +70,7 @@ export const CourseDetailPage: React.FC = () => {
             marginBottom: 12,
           }}
         >
-          👨‍🏫 Giảng viên phụ trách: {course.instructorName || 'Giảng viên'}
+          Giảng viên phụ trách: {course.instructorName || 'Giảng viên'}
         </div>
 
         <h1 style={{ marginTop: 0, color: '#0f172a' }}>{course.title}</h1>

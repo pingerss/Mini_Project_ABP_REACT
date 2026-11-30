@@ -12,10 +12,15 @@ public class QuizQuestionManageDto : EntityDto<Guid>
 {
     public Guid LessonId { get; set; }
     public string QuestionText { get; set; } = string.Empty;
+    public string? QuestionImageUrl { get; set; }
     public string OptionA { get; set; } = string.Empty;
+    public string? OptionAImageUrl { get; set; }
     public string OptionB { get; set; } = string.Empty;
+    public string? OptionBImageUrl { get; set; }
     public string OptionC { get; set; } = string.Empty;
+    public string? OptionCImageUrl { get; set; }
     public string OptionD { get; set; } = string.Empty;
+    public string? OptionDImageUrl { get; set; }
     public string CorrectOption { get; set; } = "A";
     public int OrderIndex { get; set; }
 }
@@ -29,21 +34,32 @@ public class CreateUpdateQuizQuestionDto
     [StringLength(1000)]
     public string QuestionText { get; set; } = string.Empty;
 
-    [Required]
-    [StringLength(500)]
-    public string OptionA { get; set; } = string.Empty;
+    [StringLength(1000)]
+    public string? QuestionImageUrl { get; set; }
 
-    [Required]
     [StringLength(500)]
-    public string OptionB { get; set; } = string.Empty;
+    public string? OptionA { get; set; } = string.Empty;
 
-    [Required]
-    [StringLength(500)]
-    public string OptionC { get; set; } = string.Empty;
+    [StringLength(1000)]
+    public string? OptionAImageUrl { get; set; }
 
-    [Required]
     [StringLength(500)]
-    public string OptionD { get; set; } = string.Empty;
+    public string? OptionB { get; set; } = string.Empty;
+
+    [StringLength(1000)]
+    public string? OptionBImageUrl { get; set; }
+
+    [StringLength(500)]
+    public string? OptionC { get; set; } = string.Empty;
+
+    [StringLength(1000)]
+    public string? OptionCImageUrl { get; set; }
+
+    [StringLength(500)]
+    public string? OptionD { get; set; } = string.Empty;
+
+    [StringLength(1000)]
+    public string? OptionDImageUrl { get; set; }
 
     [Required]
     [StringLength(2)]
@@ -59,10 +75,15 @@ public class StudentQuizQuestionItemDto
 {
     public Guid Id { get; set; }
     public string QuestionText { get; set; } = string.Empty;
+    public string? QuestionImageUrl { get; set; }
     public string OptionA { get; set; } = string.Empty;
+    public string? OptionAImageUrl { get; set; }
     public string OptionB { get; set; } = string.Empty;
+    public string? OptionBImageUrl { get; set; }
     public string OptionC { get; set; } = string.Empty;
+    public string? OptionCImageUrl { get; set; }
     public string OptionD { get; set; } = string.Empty;
+    public string? OptionDImageUrl { get; set; }
     public int OrderIndex { get; set; }
 }
 
