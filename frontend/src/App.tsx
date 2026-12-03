@@ -13,8 +13,16 @@ import { LessonPlayerPage } from './pages/LessonPlayerPage';
 import { LoginPage } from './pages/LoginPage';
 import { RegisterPage } from './pages/RegisterPage';
 
+import { AdminEmailSettingsPage } from './pages/AdminEmailSettingsPage';
+import { ConfirmRegisterPage } from './pages/ConfirmRegisterPage';
+import { ForgotPasswordPage } from './pages/ForgotPasswordPage';
+import { ResetPasswordPage } from './pages/ResetPasswordPage';
+
 const Navbar: React.FC = () => {
-  const { isAuthenticated, userName, isInstructorOrAdmin, logout } = useAuth();
+  const { isAuthenticated, userName, roles, isInstructorOrAdmin, logout } = useAuth();
+  const isAdminOnly =
+    roles.some((r) => r.toLowerCase() === 'admin') ||
+    userName?.trim().toLowerCase() === 'admin';
   const [showPwdModal, setShowPwdModal] = useState(false);
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -124,6 +132,21 @@ const Navbar: React.FC = () => {
                   >
                     Cấp TK Học viên
                   </Link>
+                  {isAdminOnly && (
+                    <Link
+                      to="/admin/email-settings"
+                      style={{
+                        color: '#fde68a',
+                        textDecoration: 'none',
+                        fontWeight: 600,
+                        padding: '4px 10px',
+                        borderRadius: 6,
+                        backgroundColor: 'rgba(255,255,255,0.12)',
+                      }}
+                    >
+                      Cấu hình Email
+                    </Link>
+                  )}
                 </>
               )}
             </nav>
@@ -315,6 +338,9 @@ export const App: React.FC = () => {
         <Routes>
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
+          <Route path="/confirm-register" element={<ConfirmRegisterPage />} />
+          <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+          <Route path="/reset-password" element={<ResetPasswordPage />} />
           <Route
             path="/"
             element={
@@ -368,6 +394,14 @@ export const App: React.FC = () => {
             element={
               <ProtectedRoute requireAdmin>
                 <AdminStudentsPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/email-settings"
+            element={
+              <ProtectedRoute requireAdmin>
+                <AdminEmailSettingsPage />
               </ProtectedRoute>
             }
           />

@@ -57,6 +57,12 @@ public class MiniLmsHttpApiHostModule : AbpModule
                 options.UseAspNetCore();
             });
         });
+
+        PreConfigure<OpenIddictServerBuilder>(builder =>
+{
+    builder.SetAccessTokenLifetime(TimeSpan.FromHours(2));      // Thời gian hết hạn Access Token
+    builder.SetRefreshTokenLifetime(TimeSpan.FromDays(30));     // Thời gian hết hạn Refresh Token
+});
     }
 
     public override void ConfigureServices(ServiceConfigurationContext context)

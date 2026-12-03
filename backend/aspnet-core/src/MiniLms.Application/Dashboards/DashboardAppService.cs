@@ -129,7 +129,7 @@ public class DashboardAppService : ApplicationService, IDashboardAppService
         // Thay vì lặp qua từng Khóa học (foreach course) rồi gọi SQL SELECT đếm số bài học, học viên, bài nộp...
         // (nếu có 50 khóa học sẽ sinh ra 50 * 5 = 250 câu lệnh SQL làm nghẽn Database),
         // ta dùng mệnh đề WHERE IN (`scopedCourseIds.Contains(...)`) để tải toàn bộ dữ liệu liên quan
-        // chỉ trong đúng 6 câu truy vấn批次 (Batch Queries), sau đó gom nhóm trên RAM bằng Dictionary/Lookup với độ phức tạp O(1).
+        // chỉ trong đúng 6 câu truy vấn(Batch Queries), sau đó gom nhóm trên RAM bằng Dictionary/Lookup với độ phức tạp O(1).
         var lessons = scopedCourseIds.Count > 0
             ? await _lessonRepository.GetListAsync(l => scopedCourseIds.Contains(l.CourseId))
             : new List<Lesson>();

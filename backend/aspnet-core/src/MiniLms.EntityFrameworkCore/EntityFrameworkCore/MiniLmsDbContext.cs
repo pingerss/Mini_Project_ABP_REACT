@@ -17,6 +17,7 @@ using Volo.Abp.TenantManagement.EntityFrameworkCore;
 using MiniLms.Attachments;
 using MiniLms.Quizzes;
 using Volo.Abp.EntityFrameworkCore.Modeling;
+using MiniLms.Security;
 
 namespace MiniLms.EntityFrameworkCore;
 
@@ -62,6 +63,9 @@ public class MiniLmsDbContext :
     public DbSet<IdentityLinkUser> LinkUsers { get; set; }
     public DbSet<IdentityUserDelegation> UserDelegations { get; set; }
     public DbSet<IdentitySession> Sessions { get; set; }
+
+    public DbSet<EmailSetting> EmailSettings { get; set; }
+public DbSet<AuthVerificationToken> AuthVerificationTokens { get; set; }
     // Tenant Management
     public DbSet<Tenant> Tenants { get; set; }
     public DbSet<TenantConnectionString> TenantConnectionStrings { get; set; }
@@ -268,6 +272,28 @@ public class MiniLmsDbContext :
                 .OnDelete(DeleteBehavior.Restrict);
 
             b.HasIndex(x => new { x.EnrollmentId, x.LessonId });
+        });
+
+                // 9. Bảng EmailSettings (Lưu cấu hình Gmail SMTP trong DB)
+        builder.Entity<EmailSetting>(b =>
+        {
+            b.ToTable("EmailSettings");
+            b.ConfigureByConvention();
+            b.Property(x => x.SmtpHost).IsRequired().HasMaxLength(200);
+            b.Property(x => x.SenderName).IsRequired().HasMaxLength(200);
+            b.Property(x => x.SenderEmail).IsRequired().HasMaxLength(256);
+            b.Property(x => x.AppPassword).IsRequired().HasMaxLength(500);
+        });
+
+        // 10. Bảng AuthVerificationTokens (Lưu OTP Login & Token Xác nhận Mail / Quên MK)
+        builder.Entity<AuthVerificationToken>(b =>
+        {
+            b.ToTable("AuthVerificationTokens");
+            b.ConfigureByConvention();
+            b.Property(x => x.Email).IsRequired().HasMaxLength(256);
+            b.Property(x => x.CodeOrToken).IsRequired().HasMaxLength(256);
+            b.HasIndex(x => new { x.UserId, x.Purpose, x.IsUsed });
+            b.HasIndex(x => x.CodeOrToken);
         });
     }
 }

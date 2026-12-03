@@ -285,4 +285,55 @@ export const lmsService = {
     });
     return response.data;
   },
+
+
+
+
+    // === LUỒNG BẢO MẬT: CẤU HÌNH GMAIL, ĐĂNG KÝ MAIL, OTP LOGIN, QUÊN MẬT KHẨU ===
+  async getEmailSetting() {
+    const res = await axiosClient.get('/api/app/auth-security/email-setting');
+    return res.data;
+  },
+  async updateEmailSetting(input: {
+    smtpHost: string;
+    smtpPort: number;
+    senderName: string;
+    senderEmail: string;
+    appPassword?: string;
+    enableSsl: boolean;
+    isEnabled: boolean;
+  }) {
+    const res = await axiosClient.put('/api/app/auth-security/email-setting', input);
+    return res.data;
+  },
+  async testSendEmail(toEmail: string) {
+    await axiosClient.post(`/api/app/auth-security/test-send-email?toEmail=${encodeURIComponent(toEmail)}`);
+  },
+  async requestInstructorRegister(input: { userName: string; email: string; inviteCode: string }) {
+    await axiosClient.post('/api/app/auth-security/request-instructor-register', input);
+  },
+  async completeRegisterPassword(input: { token: string; password: string }): Promise<string> {
+    const res = await axiosClient.post<string>('/api/app/auth-security/complete-register-password', input);
+    return res.data;
+  },
+  async requestLoginOtp(input: { userName: string; password: string }): Promise<{
+    requiresOtp: boolean;
+    maskedEmail: string;
+    message: string;
+  }> {
+    const res = await axiosClient.post('/api/app/auth-security/request-login-otp', input);
+    return res.data;
+  },
+  async verifyLoginOtp(input: { userName: string; otpCode: string }) {
+    await axiosClient.post('/api/app/auth-security/verify-login-otp', input);
+  },
+  async forgotPassword(email: string) {
+    await axiosClient.post('/api/app/auth-security/forgot-password', { email });
+  },
+  async resetPasswordByToken(input: { token: string; newPassword: string }) {
+    await axiosClient.post('/api/app/auth-security/reset-password-by-token', input);
+  },
 };
+
+
+
